@@ -1,0 +1,43 @@
+name: Daily India Air Quality Ingest
+
+on:
+  schedule:
+    # Runs once every day at 02:30 UTC (08:00 AM IST).
+    # Note: GitHub cron schedules always use UTC time.
+    - cron: "30 2 * * *"
+  # Adds a manual "Run workflow" button in GitHub -> Actions tab.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-aqi-ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    name: Fetch, clean, and load CPCB data into Neon
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run pipeline (fetch -> clean -> Neon)
+        env:
+          DATA_GOV_API_KEY: ${{ secrets.DATA_GOV_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+          CPCB_RESOURCE_ID: "3b01bcb8-0b14-4abf-b6f2-c1bfd384ba69"
+        run: python -m src.pipeline
